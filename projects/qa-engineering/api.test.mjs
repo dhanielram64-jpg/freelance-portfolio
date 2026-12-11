@@ -1,0 +1,26 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { start, server } from './server.mjs';
+let base;
+test.before(async () => { await start(); base = `http://127.0.0.1:${server.address().port}`; });
+test.after(() => new Promise((resolve) => server.close(resolve)));
+const j = async (path, opts) => { const r = await fetch(base + path, opts); return { status: r.status, body: await r.json() }; };
+
+test('GET /health 200', async () => { const r = await j('/health'); assert.equal(r.status, 200); assert.equal(r.body.status, 'ok'); });
+test('GET /items default page', async () => { const r = await j('/items'); assert.equal(r.status, 200); assert.equal(r.body.page, 1); assert.equal(r.body.items.length, 1); });
+test('GET /items?page=2', async () => { const r = await j('/items?page=2'); assert.equal(r.status, 200); assert.equal(r.body.items[0].name, 'item-2'); });
+test('GET /items?page=99 empty-but-200', async () => { const r = await j('/items?page=99'); assert.equal(r.status, 200); assert.equal(r.body.items.length, 0); });
+test('GET /items bad page -> 400', async () => { const r = await j('/items?page=0'); assert.equal(r.status, 400); assert.equal(r.body.error, 'BAD_PAGE'); });
+test('GET /items non-numeric page -> 400', async () => { const r = await j('/items?page=abc'); assert.equal(r.status, 400); });
+test('POST /items valid -> 201', async () => { const r = await j('/items', { method: 'POST', body: JSON.stringify({ name: 'Widget', price: 9.5 }) }); assert.equal(r.status, 201); assert.equal(r.body.name, 'Widget'); assert.equal(r.body.price, 9.5); });
+test('POST /items malformed JSON -> 400', async () => { const r = await j('/items', { method: 'POST', body: '{oops' }); assert.equal(r.status, 400); assert.equal(r.body.error, 'INVALID_JSON'); });
+test('POST /items array body -> 400', async () => { const r = await j('/items', { method: 'POST', body: '[1,2]' }); assert.equal(r.status, 400); assert.equal(r.body.error, 'NOT_OBJECT'); });
+test('POST /items missing name -> 422', async () => { const r = await j('/items', { method: 'POST', body: '{}' }); assert.equal(r.status, 422); assert.equal(r.body.error, 'NAME_REQUIRED'); });
+test('POST /items blank name -> 422', async () => { const r = await j('/items', { method: 'POST', body: JSON.stringify({ name: '  ' }) }); assert.equal(r.status, 422); });
+test('POST /items name=100 chars boundary OK', async () => { const r = await j('/items', { method: 'POST', body: JSON.stringify({ name: 'x'.repeat(100) }) }); assert.equal(r.status, 201); });
+test('POST /items name=101 chars -> 422', async () => { const r = await j('/items', { method: 'POST', body: JSON.stringify({ name: 'x'.repeat(101) }) }); assert.equal(r.status, 422); assert.equal(r.body.error, 'NAME_TOO_LONG'); });
+test('POST /items negative price -> 422', async () => { const r = await j('/items', { method: 'POST', body: JSON.stringify({ name: 'A', price: -1 }) }); assert.equal(r.status, 422); assert.equal(r.body.error, 'BAD_PRICE'); });
+test('POST /items price missing defaults 0', async () => { const r = await j('/items', { method: 'POST', body: JSON.stringify({ name: 'Free' }) }); assert.equal(r.status, 201); assert.equal(r.body.price, 0); });
+test('PUT /items -> 405', async () => { const r = await j('/items', { method: 'PUT', body: '{}' }); assert.equal(r.status, 405); });
+test('GET unknown -> 404', async () => { const r = await j('/nope'); assert.equal(r.status, 404); assert.equal(r.body.error, 'NOT_FOUND'); });
+test('GET /health idempotent x2', async () => { const a = await j('/health'); const b = await j('/health'); assert.equal(a.status, 200); assert.equal(b.status, 200); });

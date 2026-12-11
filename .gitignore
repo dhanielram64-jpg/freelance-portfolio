@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.log
+.cache/
+__pycache__/
+*.pyc
+coverage/
+.DS_Store
+.vscode/
+.idea/
+*.swp

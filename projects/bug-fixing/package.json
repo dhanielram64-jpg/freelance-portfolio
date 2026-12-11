@@ -1,0 +1,7 @@
+{
+  "name": "portfolio-bug-fixing",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test bugs.test.mjs" },
+  "engines": { "node": ">=18" }
+}

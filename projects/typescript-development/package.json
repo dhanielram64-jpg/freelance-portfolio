@@ -1,0 +1,8 @@
+{
+  "name": "portfolio-typescript-development",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "tsc -p tsconfig.json", "start": "node dist/main.js" },
+  "devDependencies": { "typescript": "5.9.3" },
+  "engines": { "node": ">=18" }
+}
